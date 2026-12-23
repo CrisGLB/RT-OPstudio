@@ -1,2 +1,0 @@
-# GLBstudio
-Mini City
