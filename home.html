@@ -1,0 +1,247 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no">
+<title>Bird Life: City 0.2</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;font-family:Arial;background:#87ceeb;touch-action:none}
+canvas{display:block}
+#hud{position:fixed;top:12px;left:12px;color:white;font-weight:bold;text-shadow:1px 2px 4px #000;pointer-events:none}
+button{background:#202b35cc;color:white;border:1px solid #ffffff55;border-radius:15px;padding:13px;font-weight:bold}
+#camera{position:fixed;right:12px;top:12px}
+#flight{position:fixed;right:22px;bottom:125px;width:75px;height:65px}
+#jump{position:fixed;right:22px;bottom:38px;width:75px;height:65px}
+#pad{position:fixed;left:22px;bottom:25px;width:125px;height:125px;border-radius:50%;background:#ffffff55;border:2px solid #ffffff77}
+#stick{position:absolute;width:50px;height:50px;border-radius:50%;background:#fff;left:35px;top:35px}
+</style>
+</head>
+<body>
+<div id="hud">🕊️ BIRD LIFE: CITY 0.2<br><span id="info">Гуляем по городу</span></div>
+<button id="camera" onclick="third=!third">КАМЕРА</button>
+<button id="flight" onclick="flying=!flying">ПОЛЁТ</button>
+<button id="jump" onclick="jumping=true">ПРЫЖОК</button>
+<div id="pad"><div id="stick"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x91c9ef);
+scene.fog=new THREE.Fog(0x91c9ef,65,180);
+
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xd9edff,0x59604a,1.5));
+const sun=new THREE.DirectionalLight(0xffedcf,2.2);
+sun.position.set(35,65,25);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-60;
+sun.shadow.camera.right=60;
+sun.shadow.camera.top=60;
+sun.shadow.camera.bottom=-60;
+scene.add(sun);
+
+function material(color,roughness=.85){
+ return new THREE.MeshStandardMaterial({color,roughness});
+}
+function cube(x,y,z,w,h,d,color){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));
+ m.position.set(x,y,z);
+ m.castShadow=true;m.receiveShadow=true;
+ scene.add(m);return m;
+}
+
+// Земля
+cube(0,-.7,0,240,1,240,0x64874c);
+
+// Асфальт
+cube(0,-.15,0,13,.1,230,0x34383c);
+cube(25,-.15,0,10,.1,230,0x34383c);
+cube(-25,-.15,0,10,.1,230,0x34383c);
+for(let z=-110;z<120;z+=12){
+ cube(0,-.08,z,.2,.04,5,0xe9e5d3);
+ cube(25,-.08,z,.2,.04,5,0xe9e5d3);
+ cube(-25,-.08,z,.2,.04,5,0xe9e5d3);
+}
+
+// Тротуары
+for(let x of [-9,9,-18,18,-32,32]){
+ cube(x,-.05,0,3,.2,230,0xb4ad9c);
+}
+
+// Здания
+const colors=[0xc9b49b,0x8e9ba8,0xb8c4c6,0xc4b9ad,0x9eaa98,0xd4c4a9];
+for(let x=-55;x<=55;x+=14){
+ for(let z=-90;z<=90;z+=23){
+  if(Math.abs(x)<12 || (Math.abs(x-25)<10))continue;
+  const h=10+Math.random()*22;
+  const w=9+Math.random()*3;
+  cube(x,h/2,z,w,h,13,colors[Math.floor(Math.random()*colors.length)]);
+  for(let y=3;y<h-2;y+=3){
+   for(let xx=-3;xx<=3;xx+=3){
+    cube(x+xx,y,z+6.53,1.25,1.7,.08,0x78b5d3);
+   }
+  }
+  cube(x,h+.1,z,w+.3,.3,13.3,0x55575b);
+ }
+}
+
+// Деревья
+for(let i=0;i<80;i++){
+ let x=(Math.random()-.5)*110;
+ let z=(Math.random()-.5)*210;
+ if(Math.abs(x)<10 || Math.abs(x-25)<9)continue;
+ cube(x,1.5,z,.55,3,.55,0x62452a);
+ const leaves=new THREE.Mesh(
+  new THREE.SphereGeometry(2.5,10,9),
+  material(0x317c36)
+ );
+ leaves.position.set(x,4,z);
+ leaves.castShadow=true;scene.add(leaves);
+}
+
+// Голубь
+const bird=new THREE.Group();
+scene.add(bird);
+const grey=material(0x666d77);
+const dark=material(0x303b49);
+const light=material(0xb9c2ca);
+const orange=material(0xf49b36);
+const black=material(0x111111);
+function part(parent,geo,mat,x,y,z){
+ const m=new THREE.Mesh(geo,mat);
+ m.position.set(x,y,z);
+ m.castShadow=true;
+ parent.add(m);return m;
+}
+part(bird,new THREE.SphereGeometry(.48,20,16),grey,0,0,0).scale.set(1.35,.8,.8);
+part(bird,new THREE.SphereGeometry(.27,16,12),dark,0,.48,.28);
+part(bird,new THREE.SphereGeometry(.18,16,12),grey,0,.68,.3);
+part(bird,new THREE.ConeGeometry(.085,.3,8),orange,0,.64,.59);
+part(bird,new THREE.SphereGeometry(.055,10,10),light,.13,.72,.44);
+part(bird,new THREE.SphereGeometry(.03,10,10),black,.15,.72,.48);
+
+// Крылья
+const leftWing=new THREE.Group();
+const rightWing=new THREE.Group();
+bird.add(leftWing,rightWing);
+const l=part(leftWing,new THREE.BoxGeometry(.85,.13,.55),light,-.4,0,0);
+const r=part(rightWing,new THREE.BoxGeometry(.85,.13,.55),light,.4,0,0);
+leftWing.position.set(-.35,.2,0);
+rightWing.position.set(.35,.2,0);
+part(bird,new THREE.BoxGeometry(.7,.1,.5),dark,0,-.12,-.4);
+
+// Лапы
+for(let x of [-.2,.2]){
+ part(bird,new THREE.CylinderGeometry(.035,.035,.35,8),orange,x,-.52,0);
+ for(let i=-1;i<=1;i++)
+  part(bird,new THREE.CylinderGeometry(.025,.025,.2,6),orange,x+i*.07,-.69,.06);
+}
+
+// Хвост
+part(bird,new THREE.ConeGeometry(.27,.75,5),dark,0,-.05,-.8).rotation.x=-1.3;
+bird.position.set(0,1,5);
+
+// Управление
+let mx=0,my=0;
+let flying=false,third=true,jumping=false;
+let altitude=1,verticalSpeed=0;
+let angle=0;
+const pad=document.getElementById('pad');
+const stick=document.getElementById('stick');
+
+pad.addEventListener('pointerdown',e=>{
+ pad.setPointerCapture(e.pointerId);movePad(e);
+});
+pad.addEventListener('pointermove',e=>{
+ if(e.buttons)movePad(e);
+});
+function movePad(e){
+ const rect=pad.getBoundingClientRect();
+ let x=e.clientX-rect.left-62.5;
+ let y=e.clientY-rect.top-62.5;
+ let len=Math.hypot(x,y);
+ if(len>42){x=x/len*42;y=y/len*42;}
+ mx=x/42;my=y/42;
+ stick.style.left=(35+x)+'px';
+ stick.style.top=(35+y)+'px';
+}
+function resetPad(){
+ mx=0;my=0;
+ stick.style.left='35px';stick.style.top='35px';
+}
+pad.addEventListener('pointerup',resetPad);
+pad.addEventListener('pointercancel',resetPad);
+
+let clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ let dt=Math.min(clock.getDelta(),.04);
+ let moving=Math.abs(mx)+Math.abs(my)>.1;
+
+ angle+=dt*8;
+ let speed=flying?12:5;
+ bird.position.x+=mx*speed*dt;
+ bird.position.z+=my*speed*dt;
+ bird.position.x=Math.max(-105,Math.min(105,bird.position.x));
+ bird.position.z=Math.max(-105,Math.min(105,bird.position.z));
+
+ if(moving)bird.rotation.y=Math.atan2(mx,my);
+
+ if(jumping && !flying && altitude<=1.05){
+  verticalSpeed=6;
+  jumping=false;
+ }
+ if(flying){
+  altitude=Math.min(24,altitude+dt*5);
+  verticalSpeed=0;
+ }else{
+  verticalSpeed-=15*dt;
+  altitude+=verticalSpeed*dt;
+  if(altitude<1){altitude=1;verticalSpeed=0;}
+ }
+ bird.position.y=altitude;
+
+ leftWing.rotation.z=flying?Math.sin(angle*2.7)*.9:Math.sin(angle*1.5)*.12;
+ rightWing.rotation.z=flying?-Math.sin(angle*2.7)*.9:-Math.sin(angle*1.5)*.12;
+
+ if(third){
+  let offset=new THREE.Vector3(0,flying?5:3.5,flying?-10:-7);
+  offset.applyAxisAngle(new THREE.Vector3(0,1,0),bird.rotation.y);
+  camera.position.lerp(bird.position.clone().add(offset),.12);
+  camera.lookAt(bird.position.x,bird.position.y+.3,bird.position.z);
+ }else{
+  camera.position.lerp(new THREE.Vector3(
+   bird.position.x,bird.position.y+.55,bird.position.z+.3
+  ),.2);
+  camera.lookAt(
+   bird.position.x+Math.sin(bird.rotation.y)*10,
+   bird.position.y+.4,
+   bird.position.z+Math.cos(bird.rotation.y)*10
+  );
+ }
+ document.getElementById('info').textContent=
+ (flying?'✈ Полёт':'🚶 Ходьба')+' | Высота: '+altitude.toFixed(1)+' м';
+ renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
