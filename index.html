@@ -1,0 +1,376 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bird life: City</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#87bde9;font-family:Arial;color:white;touch-action:none}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+#title{position:absolute;top:12px;left:14px;font-size:19px;font-weight:bold;text-shadow:0 2px 5px #000}
+#info{position:absolute;top:40px;left:14px;font-size:12px;text-shadow:0 2px 4px #000}
+#joy{position:absolute;bottom:25px;left:24px;width:125px;height:125px;border-radius:50%;background:#ffffff30;border:2px solid #ffffff99;pointer-events:auto;touch-action:none}
+#knob{position:absolute;width:52px;height:52px;border-radius:50%;background:#ffffffbb;left:35px;top:35px}
+#buttons{position:absolute;right:15px;bottom:20px;display:grid;grid-template-columns:repeat(2,75px);gap:9px;pointer-events:auto}
+button{border:1px solid #ffffff99;background:#172b3dcc;color:white;border-radius:14px;padding:13px 5px;font-weight:bold;font-size:12px;touch-action:none}
+button:active{background:#4389c9}
+#camera{position:absolute;right:15px;top:15px;pointer-events:auto}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div id="title">🐦 BIRD LIFE: CITY</div>
+ <div id="info">Городская жизнь • HIGH GRAPHICS</div>
+ <div id="joy"><div id="knob"></div></div>
+ <div id="buttons">
+  <button id="fly">ЛЕТЕТЬ</button>
+  <button id="up">ВЫШЕ</button>
+  <button id="down">НИЖЕ</button>
+  <button id="eat">КЛЕВАТЬ</button>
+ </div>
+ <button id="camera">КАМЕРА</button>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87bce8);
+scene.fog = new THREE.Fog(0x9bbdd2, 65, 260);
+
+const camera = new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,500);
+const renderer = new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+document.body.appendChild(renderer.domElement);
+
+// Освещение
+scene.add(new THREE.HemisphereLight(0xc9e7ff,0x596044,2.0));
+const sun=new THREE.DirectionalLight(0xffedcf,3.2);
+sun.position.set(-45,80,35);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-100;
+sun.shadow.camera.right=100;
+sun.shadow.camera.top=100;
+sun.shadow.camera.bottom=-100;
+sun.shadow.bias=-0.0003;
+scene.add(sun);
+
+// Материалы
+const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
+const grassMat=mat(0x64834d);
+const roadMat=mat(0x30353b);
+const sidewalkMat=mat(0x999b98);
+const whiteMat=mat(0xe5e2d4);
+const buildingColors=[0xb5a99a,0x9eaaa9,0xc3b9a7,0x858f99,0xd1c6b5,0xaaa2a0];
+
+// Земля
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),grassMat);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-.08;
+ground.receiveShadow=true;
+scene.add(ground);
+
+// Дороги
+function road(x,z,w,d){
+ const r=new THREE.Mesh(new THREE.BoxGeometry(w,.12,d),roadMat);
+ r.position.set(x,.02,z);r.receiveShadow=true;scene.add(r);
+}
+road(0,0,500,13);
+road(0,0,13,500);
+road(0,45,500,10);
+road(45,0,10,500);
+
+// Разметка
+function line(x,z,w,d){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,.025,d),whiteMat);
+ m.position.set(x,.1,z);scene.add(m);
+}
+for(let i=-240;i<250;i+=12){
+ line(i,0,4,.16);
+ line(0,i,.16,4);
+}
+
+// Тротуары
+function sidewalk(x,z,w,d){
+ const o=new THREE.Mesh(new THREE.BoxGeometry(w,.25,d),sidewalkMat);
+ o.position.set(x,.12,z);o.receiveShadow=true;scene.add(o);
+}
+sidewalk(0,8,500,2);
+sidewalk(0,-8,500,2);
+sidewalk(8,0,2,500);
+sidewalk(-8,0,2,500);
+
+// Текстура фасада с окнами
+function buildingTexture(){
+ const c=document.createElement('canvas');
+ c.width=256;c.height=512;
+ const ctx=c.getContext('2d');
+ const colors=['#b8b2a7','#a4afb2','#c6b9a8','#929da5','#c8c0b1'];
+ ctx.fillStyle=colors[Math.floor(Math.random()*colors.length)];
+ ctx.fillRect(0,0,256,512);
+ for(let y=15;y<500;y+=42){
+  for(let x=14;x<245;x+=42){
+   ctx.fillStyle=Math.random()>.18?'#304b60':'#b7c5c6';
+   ctx.fillRect(x,y,25,29);
+   ctx.fillStyle='#d2c7ae';
+   ctx.fillRect(x-2,y+29,29,4);
+  }
+ }
+ return new THREE.CanvasTexture(c);
+}
+
+// Здания
+function building(x,z,w,d,h){
+ const texture=buildingTexture();
+ texture.colorSpace=THREE.SRGBColorSpace;
+ const material=new THREE.MeshStandardMaterial({
+  map:texture,roughness:.88
+ });
+ const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ b.position.set(x,h/2,z);
+ b.castShadow=true;b.receiveShadow=true;
+ scene.add(b);
+
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.4,.35,d+.4),mat(0x777a79));
+ roof.position.set(x,h+.12,z);
+ roof.castShadow=true;scene.add(roof);
+
+ // Цоколь
+ const base=new THREE.Mesh(new THREE.BoxGeometry(w+.1,1,d+.1),mat(0x777b79));
+ base.position.set(x,.5,z);scene.add(base);
+}
+
+// Кварталы
+for(let x=-90;x<=90;x+=22){
+ for(let z=-90;z<=90;z+=22){
+  if(Math.abs(x)<17||Math.abs(z)<17)continue;
+  const w=10+Math.random()*5;
+  const d=10+Math.random()*5;
+  const h=12+Math.random()*36;
+  building(x+(Math.random()-.5)*3,z+(Math.random()-.5)*3,w,d,h);
+ }
+}
+
+// Деревья
+function tree(x,z,scale=1){
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25*scale,.4*scale,3*scale,8),mat(0x65452d));
+ trunk.position.set(x,1.5*scale,z);
+ trunk.castShadow=true;scene.add(trunk);
+ for(let i=0;i<3;i++){
+  const crown=new THREE.Mesh(
+   new THREE.IcosahedronGeometry((2.1-i*.25)*scale,1),
+   mat([0x315e37,0x426e3b,0x527b43][i])
+  );
+  crown.position.set(x+(Math.random()-.5)*.5,3.2*scale+i*.8*scale,z);
+  crown.castShadow=true;crown.receiveShadow=true;
+  scene.add(crown);
+ }
+}
+for(let i=-100;i<=100;i+=12){
+ if(Math.abs(i)<18)continue;
+ tree(i,11,1+Math.random()*.3);
+ tree(i,-11,1+Math.random()*.3);
+ tree(11,i,1);
+ tree(-11,i,1);
+}
+
+// Машины
+function car(x,z,color){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(2.4,.8,4.2),mat(color,.45));
+ body.position.y=.8;body.castShadow=true;g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.8,.85,2.1),mat(0x354b5a,.35));
+ cabin.position.set(0,1.55,-.15);cabin.castShadow=true;g.add(cabin);
+ for(const xx of [-1,1]){
+  for(const zz of [-1.35,1.35]){
+   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.25,16),mat(0x17191b));
+   wheel.rotation.z=Math.PI/2;
+   wheel.position.set(xx*1.15,.45,zz);
+   g.add(wheel);
+  }
+ }
+ g.position.set(x,0,z);
+ scene.add(g);
+}
+car(-24,3,0x9c2525);
+car(27,-3,0x2d65a5);
+car(-45,3,0xc6b83b);
+car(48,-3,0xdddddd);
+
+// Голубь
+const pigeon=new THREE.Group();
+const feather=mat(0x69757c,.65);
+const dark=mat(0x303b45,.55);
+const neck=mat(0x267d75,.45);
+const beakMat=mat(0xd5a45a,.5);
+
+function sphere(parent,x,y,z,sx,sy,sz,material){
+ const m=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),material);
+ m.position.set(x,y,z);m.scale.set(sx,sy,sz);
+ m.castShadow=true;m.receiveShadow=true;
+ parent.add(m);return m;
+}
+sphere(pigeon,0,0,0,.48,.42,.75,feather);
+sphere(pigeon,0,.36,-.05,.34,.34,.4,neck);
+sphere(pigeon,0,.64,.34,.29,.28,.3,feather);
+sphere(pigeon,0,.48,.59,.13,.09,.16,dark);
+sphere(pigeon,0,.62,.61,.09,.09,.09,mat(0xe7a52e));
+for(const side of [-1,1]){
+ sphere(pigeon,side*.18,.68,.43,.045,.045,.045,mat(0xffa52c));
+ sphere(pigeon,side*.195,.68,.46,.022,.022,.022,mat(0x090909));
+ // Крылья
+ const wing=sphere(pigeon,side*.38,.12,-.05,.22,.12,.58,dark);
+ wing.rotation.z=side*.15;
+ wing.name=side===1?'wingRight':'wingLeft';
+}
+for(const side of [-1,1]){
+ const leg=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.35,8),mat(0xd18a43));
+ leg.position.set(side*.16,-.4,.05);pigeon.add(leg);
+ for(let j=0;j<3;j++){
+  const toe=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.18,6),mat(0xd18a43));
+  toe.rotation.x=Math.PI/2;
+  toe.position.set(side*.16+(j-1)*.07,-.56,.14);
+  pigeon.add(toe);
+ }
+}
+pigeon.position.set(0,1,0);
+scene.add(pigeon);
+
+// Хлеб
+const bread=[];
+for(let i=0;i<12;i++){
+ const b=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),mat(0xc58a3d));
+ b.position.set((Math.random()-.5)*15,.18,(Math.random()-.5)*15);
+ b.castShadow=true;scene.add(b);bread.push(b);
+}
+
+// Управление
+let joyX=0,joyY=0,flying=false,vertical=0,firstPerson=false;
+let yaw=0;
+const joy=document.getElementById('joy');
+const knob=document.getElementById('knob');
+let joyPointer=null;
+
+joy.addEventListener('pointerdown',e=>{
+ joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);
+ moveJoy(e);
+});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer)moveJoy(e)});
+function moveJoy(e){
+ const r=joy.getBoundingClientRect();
+ const dx=e.clientX-(r.left+r.width/2);
+ const dy=e.clientY-(r.top+r.height/2);
+ const len=Math.min(43,Math.hypot(dx,dy));
+ const a=Math.atan2(dy,dx);
+ const x=Math.cos(a)*len,y=Math.sin(a)*len;
+ knob.style.left=(35+x)+'px';knob.style.top=(35+y)+'px';
+ joyX=x/43;joyY=y/43;
+}
+function resetJoy(){
+ joyX=0;joyY=0;joyPointer=null;
+ knob.style.left='35px';knob.style.top='35px';
+}
+joy.addEventListener('pointerup',resetJoy);
+joy.addEventListener('pointercancel',resetJoy);
+
+document.getElementById('fly').onclick=()=>{
+ flying=!flying;
+ document.getElementById('fly').textContent=flying?'СЕСТЬ':'ЛЕТЕТЬ';
+};
+document.getElementById('up').onpointerdown=()=>vertical=1;
+document.getElementById('down').onpointerdown=()=>vertical=-1;
+for(const id of ['up','down']){
+ document.getElementById(id).onpointerup=()=>vertical=0;
+ document.getElementById(id).onpointercancel=()=>vertical=0;
+ document.getElementById(id).onpointerleave=()=>vertical=0;
+}
+document.getElementById('camera').onclick=()=>firstPerson=!firstPerson;
+
+document.getElementById('eat').onclick=()=>{
+ for(const b of bread){
+  if(b.position.distanceTo(pigeon.position)<3)b.visible=false;
+ }
+};
+
+// Клавиатура
+const keys={};
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+// Камера
+const clock=new THREE.Clock();
+let walkTime=0;
+const targetCam=new THREE.Vector3();
+
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ const speed=flying?12:5;
+ const forward=-(joyY||0);
+ const side=joyX||0;
+ const kForward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);
+ const kSide=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+
+ let f=forward+kForward;
+ let s=side+kSide;
+
+ yaw+=(s*.025);
+ const direction=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
+ const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+
+ pigeon.position.addScaledVector(direction,-f*speed*dt);
+ pigeon.position.addScaledVector(right,s*speed*dt);
+ if(flying){
+  pigeon.position.y+=vertical*7*dt;
+  pigeon.position.y=Math.max(1.2,Math.min(35,pigeon.position.y));
+ }else{
+  pigeon.position.y=1+Math.sin(clock.elapsedTime*8)*.025*(Math.abs(f)+Math.abs(s));
+ }
+ pigeon.rotation.y=yaw;
+
+ // Анимация крыльев
+ const flap=flying?Math.sin(clock.elapsedTime*18)*.65:Math.sin(clock.elapsedTime*3)*.04;
+ pigeon.children.forEach(o=>{
+  if(o.name==='wingLeft')o.rotation.z=-.15-flap;
+  if(o.name==='wingRight')o.rotation.z=.15+flap;
+ });
+
+ if(firstPerson){
+  targetCam.set(
+   pigeon.position.x+Math.sin(yaw)*.25,
+   pigeon.position.y+.72,
+   pigeon.position.z+Math.cos(yaw)*.25
+  );
+  camera.position.lerp(targetCam,.2);
+  camera.rotation.set(0,yaw,0);
+ }else{
+  const camOffset=new THREE.Vector3(Math.sin(yaw)*9,5.2,Math.cos(yaw)*9);
+  targetCam.copy(pigeon.position).add(camOffset);
+  camera.position.lerp(targetCam,.08);
+  camera.lookAt(pigeon.position.x,pigeon.position.y+.5,pigeon.position.z);
+ }
+ renderer.render(scene,camera);
+}
+camera.position.set(0,6,10);
+animate();
+
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
