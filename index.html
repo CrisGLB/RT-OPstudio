@@ -1,0 +1,169 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini City - GLBstudio</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #182b36;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+header {
+  background: #10202a;
+  padding: 18px;
+}
+h1 { margin: 0; color: #62e6a1; }
+.info {
+  display: flex;
+  justify-content: space-around;
+  padding: 15px;
+  font-size: 18px;
+}
+#city {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  padding: 10px;
+  max-width: 500px;
+  margin: auto;
+  background: #568b57;
+}
+.cell {
+  aspect-ratio: 1;
+  background: #82b96b;
+  border: 2px solid #477b49;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 35px;
+  cursor: pointer;
+}
+.cell:active { transform: scale(.94); }
+.controls {
+  padding: 15px;
+}
+button {
+  background: #35bd78;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 13px;
+  margin: 5px;
+  font-size: 15px;
+  font-weight: bold;
+}
+button:disabled {
+  background: #52635c;
+}
+#message {
+  min-height: 30px;
+  color: #ffe28a;
+  padding: 10px;
+}
+footer {
+  padding: 20px;
+  color: #aab9c1;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏙️ MINI CITY</h1>
+  <p>GLBstudio представляет!</p>
+</header>
+
+<div class="info">
+  <div>💰 Деньги: <b id="money">500</b></div>
+  <div>🏠 Дома: <b id="houses">0</b></div>
+</div>
+
+<h3>Твой город</h3>
+<div id="city"></div>
+
+<div class="controls">
+  <p>Выбери постройку:</p>
+  <button onclick="choose('🏠',100)">🏠 Дом — 100</button>
+  <button onclick="choose('🏢',250)">🏢 Офис — 250</button>
+  <button onclick="choose('🌳',50)">🌳 Парк — 50</button>
+  <button onclick="choose('🏭',400)">🏭 Завод — 400</button>
+  <p id="message">Выбери здание и нажми на пустую клетку!</p>
+</div>
+
+<footer>
+  GLBstudio © 2026 | Mini City
+</footer>
+
+<script>
+let money = 500;
+let houses = 0;
+let selected = null;
+let cells = Array(25).fill("");
+
+const city = document.getElementById("city");
+
+function draw() {
+  city.innerHTML = "";
+  cells.forEach((building, index) => {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.textContent = building || "＋";
+    cell.onclick = () => build(index);
+    city.appendChild(cell);
+  });
+  document.getElementById("money").textContent = money;
+  document.getElementById("houses").textContent = houses;
+}
+
+function choose(icon, price) {
+  selected = {icon, price};
+  document.getElementById("message").textContent =
+    "Выбрано: " + icon + ". Нажми на пустую клетку!";
+}
+
+function build(index) {
+  if (!selected) {
+    document.getElementById("message").textContent =
+      "Сначала выбери постройку!";
+    return;
+  }
+  if (cells[index] !== "") {
+    document.getElementById("message").textContent =
+      "Здесь уже что-то построено!";
+    return;
+  }
+  if (money < selected.price) {
+    document.getElementById("message").textContent =
+      "Не хватает денег!";
+    return;
+  }
+
+  money -= selected.price;
+  cells[index] = selected.icon;
+  if (selected.icon === "🏠") houses++;
+  document.getElementById("message").textContent =
+    "Отлично! Город растёт! 🎉";
+  draw();
+}
+
+setInterval(() => {
+  let income = cells.filter(x => x === "🏠").length * 10
+    + cells.filter(x => x === "🏢").length * 25
+    + cells.filter(x => x === "🏭").length * 40;
+  money += income;
+  draw();
+}, 3000);
+
+draw();
+</script>
+</body>
+</html>
+
+HTML
