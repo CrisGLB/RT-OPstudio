@@ -1,1 +1,392 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bird life: City</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#87a9c5;font-family:Arial;color:white;touch-action:none}
+canvas{display:block}
+#ui{position:fixed;inset:0;pointer-events:none}
+#logo{position:absolute;top:15px;left:15px;font-size:21px;font-weight:bold;text-shadow:0 2px 5px #000}
+#info{position:absolute;top:45px;left:16px;font-size:12px;text-shadow:0 2px 5px #000}
+button{pointer-events:auto;border:1px solid #ffffff66;background:#182b38bb;color:white;border-radius:14px;padding:13px;font-weight:bold;font-size:13px}
+#camera{position:absolute;top:14px;right:14px}
+#fly{position:absolute;bottom:35px;right:25px;width:78px;height:65px;background:#1686bbdd}
+#up{position:absolute;bottom:110px;right:30px}
+#down{position:absolute;bottom:110px;right:100px}
+#stick{position:absolute;bottom:25px;left:25px;width:125px;height:125px;border-radius:50%;background:#ffffff30;border:2px solid #ffffff66;pointer-events:auto}
+#knob{position:absolute;width:48px;height:48px;left:36px;top:36px;border-radius:50%;background:#ffffffaa}
+#tip{position:absolute;bottom:160px;left:20px;font-size:12px;text-shadow:0 2px 4px #000}
+#start{position:absolute;inset:0;background:#101b27dd;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:15px;pointer-events:auto}
+#start h1{font-size:35px;text-align:center;margin:0}
+#start p{text-align:center;padding:0 25px;color:#ddd}
+#start button{font-size:17px;padding:16px 35px;background:#1686bb}
+</style>
+</head>
+<body>
+<div id="ui">
+ <div id="logo">🐦 BIRD LIFE: CITY</div>
+ <div id="info">Режим: Ходьба</div>
+ <button id="camera">КАМЕРА</button>
+ <div id="tip">Джойстик — движение<br>Проведи пальцем по экрану — обзор</div>
+ <div id="stick"><div id="knob"></div></div>
+ <button id="fly">🪽 ЛЕТЕТЬ</button>
+ <button id="up">▲</button>
+ <button id="down">▼</button>
+</div>
+<div id="start">
+ <h1>🐦 BIRD LIFE: CITY</h1>
+ <p>Огромный город ждёт тебя!<br>Ты — голубь. Исследуй улицы и летай над зданиями.</p>
+ <button id="play">ИГРАТЬ</button>
+</div>
+
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+ }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9bc4e2);
+scene.fog=new THREE.Fog(0x9bc4e2,100,430);
+
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,700);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+document.body.appendChild(renderer.domElement);
+
+// ОСВЕЩЕНИЕ
+scene.add(new THREE.HemisphereLight(0xc8e3ff,0x59604b,2));
+
+const sun=new THREE.DirectionalLight(0xffedce,3);
+sun.position.set(80,120,50);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-120;
+sun.shadow.camera.right=120;
+sun.shadow.camera.top=120;
+sun.shadow.camera.bottom=-120;
+scene.add(sun);
+
+// МАТЕРИАЛЫ
+const mat=(color,rough=.8)=>new THREE.MeshStandardMaterial({color,roughness:rough});
+
+const grass=mat(0x526d49);
+const road=mat(0x30353b);
+const pavement=mat(0x92918a);
+const white=mat(0xffffff);
+const buildingM=[
+ mat(0xb7b0a5),mat(0x8c9ba5),mat(0xc4b49e),
+ mat(0x707e8b),mat(0xd0c8b7),mat(0x77756f)
+];
+const glass=mat(0x253f55,.35);
+
+// ЗЕМЛЯ
+const ground=new THREE.Mesh(
+ new THREE.PlaneGeometry(650,650),grass
+);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-.12;
+ground.receiveShadow=true;
+scene.add(ground);
+
+// ГОРОД
+function box(w,h,d,material,x,y,z,shadow=true){
+ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ o.position.set(x,y,z);
+ o.castShadow=shadow;
+ o.receiveShadow=true;
+ scene.add(o);
+ return o;
+}
+
+// Дороги
+for(let i=-3;i<=3;i++){
+ const p=i*75;
+ box(650,.04,13,road,0,.01,p,false);
+ box(13,.04,650,road,p,.015,0,false);
+}
+
+// Разметка
+for(let i=-3;i<=3;i++){
+ const p=i*75;
+ for(let j=-15;j<=15;j++){
+  box(2,.05,.22,white,j*18,.05,p,false);
+  box(.22,.05,2,white,p,.05,j*18,false);
+ }
+}
+
+// Здания
+for(let x=-3;x<=3;x++){
+ for(let z=-3;z<=3;z++){
+  if(Math.abs(x)%1===0&&Math.abs(z)%1===0){
+   const cx=x*75+37.5;
+   const cz=z*75+37.5;
+   if(Math.abs(cx)<30&&Math.abs(cz)<30)continue;
+   const w=24+Math.random()*18;
+   const d=24+Math.random()*18;
+   const h=12+Math.random()*65;
+   const b=box(w,h,d,buildingM[Math.floor(Math.random()*buildingM.length)],cx,h/2,cz);
+   // Окна на фасадах
+   for(let yy=4;yy<h-3;yy+=4){
+    for(let xx=-w/2+3;xx<w/2-2;xx+=4){
+     const win=box(1.7,2,.12,glass,cx+xx,yy,cz-d/2-.07,false);
+     win.castShadow=false;
+    }
+   }
+  }
+ }
+}
+
+// ДЕРЕВЬЯ
+function tree(x,z){
+ const trunk=mat(0x61432b);
+ const leaves=mat(0x28633c);
+ const t=new THREE.Mesh(new THREE.CylinderGeometry(.3,.45,4,7),trunk);
+ t.position.set(x,2,z);t.castShadow=true;scene.add(t);
+ const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(2.5,1),leaves);
+ crown.position.set(x,5,z);crown.castShadow=true;scene.add(crown);
+}
+for(let i=0;i<100;i++){
+ const x=(Math.random()-.5)*550;
+ const z=(Math.random()-.5)*550;
+ if(Math.abs(x%75)<12||Math.abs(z%75)<12)continue;
+ tree(x,z);
+}
+
+// ГОЛУБЬ
+const bird=new THREE.Group();
+scene.add(bird);
+
+const feathers=mat(0x687b82,.48);
+const dark=mat(0x293d49,.45);
+const neck=mat(0x386f72,.4);
+const beak=mat(0xd7a13d);
+const eye=mat(0x050505,.15);
+
+function sphere(parent,r,pos,material,scale=[1,1,1]){
+ const o=new THREE.Mesh(new THREE.SphereGeometry(r,20,16),material);
+ o.position.set(...pos);
+ o.scale.set(...scale);
+ o.castShadow=true;
+ parent.add(o);
+ return o;
+}
+
+sphere(bird,.38,[0,.43,.12],feathers,[.8,.85,1.3]);
+sphere(bird,.22,[0,.69,-.22],neck);
+sphere(bird,.24,[0,.83,-.25],feathers);
+
+sphere(bird,.035,[.17,.87,-.42],eye);
+sphere(bird,.035,[-.17,.87,-.42],eye);
+
+// Клюв
+const bill=new THREE.Mesh(new THREE.ConeGeometry(.065,.22,5),beak);
+bill.rotation.x=-Math.PI/2;
+bill.position.set(0,.82,-.51);
+bird.add(bill);
+
+// Хвост
+for(let i=-1;i<=1;i++){
+ const tail=sphere(bird,.1,[i*.1,.48,.59],dark,[.5,.4,1.7]);
+ tail.rotation.x=-.25;
+}
+
+// Крылья
+const wings=[];
+for(let s of [-1,1]){
+ const pivot=new THREE.Group();
+ pivot.position.set(s*.24,.57,.04);
+ bird.add(pivot);
+ const wing=sphere(pivot,.18,[s*.22,0,0],dark,[1.6,.24,.8]);
+ wings.push(pivot);
+}
+
+// Ноги
+const legs=[];
+for(let s of [-1,1]){
+ const leg=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.2,6),beak);
+ leg.position.set(s*.12,.16,.08);
+ bird.add(leg);
+ legs.push(leg);
+}
+
+// СОСТОЯНИЕ
+let yaw=0;
+let flying=false;
+let firstPerson=false;
+let moving=false;
+let vertical=0;
+let speed=0;
+const clock=new THREE.Clock();
+const joy={x:0,y:0};
+let lookPointer=null;
+let lastX=0,lastY=0;
+
+// УПРАВЛЕНИЕ ДЖОЙСТИКОМ
+const stick=document.getElementById('stick');
+const knob=document.getElementById('knob');
+
+stick.addEventListener('pointerdown',e=>{
+ e.preventDefault();
+ stick.setPointerCapture(e.pointerId);
+ moveJoy(e);
+});
+stick.addEventListener('pointermove',e=>{
+ if(stick.hasPointerCapture(e.pointerId))moveJoy(e);
+});
+function moveJoy(e){
+ const r=stick.getBoundingClientRect();
+ const dx=e.clientX-(r.left+r.width/2);
+ const dy=e.clientY-(r.top+r.height/2);
+ const len=Math.min(43,Math.hypot(dx,dy));
+ const a=Math.atan2(dy,dx);
+ const x=Math.cos(a)*len;
+ const y=Math.sin(a)*len;
+ knob.style.transform=`translate(${x}px,${y}px)`;
+ joy.x=x/43;
+ joy.y=y/43;
+}
+function resetJoy(){
+ joy.x=0;joy.y=0;
+ knob.style.transform='translate(0px,0px)';
+}
+stick.addEventListener('pointerup',resetJoy);
+stick.addEventListener('pointercancel',resetJoy);
+
+// ПОВОРОТ КАМЕРЫ
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(e.clientX<160&&e.clientY>innerHeight-180)return;
+ if(e.clientX>innerWidth-120&&e.clientY>innerHeight-180)return;
+ lookPointer=e.pointerId;
+ lastX=e.clientX;lastY=e.clientY;
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(lookPointer!==e.pointerId)return;
+ yaw-=(e.clientX-lastX)*.006;
+ lastX=e.clientX;lastY=e.clientY;
+});
+renderer.domElement.addEventListener('pointerup',e=>{
+ if(lookPointer===e.pointerId)lookPointer=null;
+});
+renderer.domElement.addEventListener('pointercancel',()=>lookPointer=null);
+
+// КАМЕРА
+document.getElementById('camera').onclick=()=>{
+ firstPerson=!firstPerson;
+ document.getElementById('camera').textContent=firstPerson?'1-Е ЛИЦО':'3-Е ЛИЦО';
+};
+
+// ПОЛЁТ
+document.getElementById('fly').onclick=()=>{
+ flying=!flying;
+ document.getElementById('fly').textContent=flying?'🪽 ЛЕТИМ':'🪽 ЛЕТЕТЬ';
+ document.getElementById('info').textContent='Режим: '+(flying?'Полёт':'Ходьба');
+};
+
+document.getElementById('up').onpointerdown=()=>vertical=1;
+document.getElementById('down').onpointerdown=()=>vertical=-1;
+document.getElementById('up').onpointerup=()=>vertical=0;
+document.getElementById('down').onpointerup=()=>vertical=0;
+document.getElementById('up').onpointerleave=()=>vertical=0;
+document.getElementById('down').onpointerleave=()=>vertical=0;
+
+// КЛАВИАТУРА
+const keys={};
+addEventListener('keydown',e=>{
+ keys[e.code]=true;
+ if(e.code==='Space')flying=!flying;
+ if(e.code==='KeyC')firstPerson=!firstPerson;
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+
+// СТАРТ
+document.getElementById('play').onclick=()=>{
+ document.getElementById('start').style.display='none';
+};
+
+// ИГРОВОЙ ЦИКЛ
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ const t=clock.elapsedTime;
+
+ const forward=-(joy.y||0)+(keys.KeyW?1:0)-(keys.KeyS?1:0);
+ const side=(joy.x||0)+(keys.KeyD?1:0)-(keys.KeyA?1:0);
+
+ moving=Math.abs(forward)+Math.abs(side)>.05;
+ const walkSpeed=flying?17:5;
+
+ const dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*walkSpeed*dt;
+ const dz=(-Math.cos(yaw)*forward+Math.sin(yaw)*side)*walkSpeed*dt;
+
+ bird.position.x+=dx;
+ bird.position.z+=dz;
+
+ if(flying){
+  bird.position.y+=vertical*walkSpeed*.7*dt;
+  bird.position.y=Math.max(2,Math.min(95,bird.position.y));
+ }else{
+  bird.position.y=0;
+ }
+
+ bird.rotation.y=yaw;
+
+ // Анимация крыльев
+ const flap=flying?Math.sin(t*17)*.8:Math.sin(t*3)*.07;
+ wings[0].rotation.z=-flap;
+ wings[1].rotation.z=flap;
+
+ // Движение головы
+ bird.children[1].rotation.x=moving?Math.sin(t*12)*.08:0;
+
+ // КАМЕРА
+ const target=new THREE.Vector3(
+  bird.position.x,
+  bird.position.y+(firstPerson?1.05:1.0),
+  bird.position.z
+ );
+ if(firstPerson){
+  camera.position.copy(target);
+  camera.rotation.order='YXZ';
+  camera.rotation.y=yaw;
+  camera.rotation.x=0;
+ }else{
+  const distance=flying?7:6;
+  const desired=new THREE.Vector3(
+   bird.position.x+Math.sin(yaw)*distance,
+   bird.position.y+2.7,
+   bird.position.z+Math.cos(yaw)*distance
+  );
+  camera.position.lerp(desired,1-Math.pow(.001,dt));
+  camera.lookAt(target);
+ }
+
+ bird.visible=!firstPerson;
+
+ renderer.render(scene,camera);
+}
+animate();
+
+// ИЗМЕНЕНИЕ РАЗМЕРА
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
+
