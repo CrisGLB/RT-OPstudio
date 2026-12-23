@@ -1,0 +1,72 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLBstudio</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#050711;color:white;
+ font-family:Arial,sans-serif;
+}
+header{
+ padding:22px 7%;display:flex;
+ justify-content:space-between;align-items:center;
+ background:#0b1020;border-bottom:1px solid #163b68;
+}
+.logo{font-size:27px;font-weight:900}
+.logo span{color:#00eaff;text-shadow:0 0 15px #00eaff}
+nav a{color:white;text-decoration:none;margin-left:15px}
+.hero{
+ min-height:80vh;padding:100px 8%;
+ display:flex;flex-direction:column;justify-content:center;
+ background:radial-gradient(ellipse at 80% 30%,#123b70,#050711 65%);
+}
+.small{color:#00eaff;letter-spacing:5px}
+h1{font-size:clamp(50px,11vw,100px);margin:20px 0}
+h1 span{color:#00eaff;text-shadow:0 0 30px #007bff}
+p{color:#b7c5df;line-height:1.7;max-width:500px}
+button{
+ margin-top:25px;padding:17px 30px;border:0;
+ border-radius:7px;background:linear-gradient(90deg,#006eff,#00eaff);
+ color:white;font-size:16px;font-weight:bold;
+}
+section{padding:65px 8%}
+.card{
+ background:#101a31;border:1px solid #174b75;
+ border-radius:15px;padding:25px;margin-top:25px;
+ max-width:500px;box-shadow:0 0 25px #007bff22;
+}
+.card h2{color:#00eaff}
+footer{text-align:center;padding:30px;color:#66718d}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">GLB<span>studio</span></div>
+ <nav><a href="#games">Игры</a><a href="#about">О нас</a></nav>
+</header>
+<div class="hero">
+ <div class="small">INDEPENDENT GAME STUDIO</div>
+ <h1>WE CREATE<br><span>WORLDS.</span></h1>
+ <p>Добро пожаловать в GLBstudio! Мы создаём собственные игры и удивительные игровые миры.</p>
+ <a href="#games"><button>НАШИ ИГРЫ ↓</button></a>
+</div>
+<section id="games">
+ <h1 style="font-size:38px">НАШИ ИГРЫ</h1>
+ <div class="card">
+  <h2>🐦 Bird life: City</h2>
+  <p>Большой город, жизнь голубя, полёты, приключения и свобода исследования.</p>
+  <p>СТАТУС: В РАЗРАБОТКЕ</p>
+  <button onclick="alert('Игра скоро появится!')">СКОРО ИГРАТЬ</button>
+ </div>
+</section>
+<section id="about">
+ <h1 style="font-size:38px">О НАС</h1>
+ <p>GLBstudio — независимая игровая студия. Мы создаём игры с душой!</p>
+</section>
+<footer>© 2026 GLBstudio</footer>
+</body>
+</html>
