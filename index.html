@@ -1,0 +1,322 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bird life: City</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#87b9df;font-family:Arial;touch-action:none}
+canvas{display:block}
+#ui{position:fixed;inset:0;pointer-events:none;color:white}
+#logo{position:absolute;top:15px;left:15px;font-size:19px;font-weight:bold;text-shadow:0 2px 5px #000}
+#info{position:absolute;top:45px;left:15px;font-size:12px;text-shadow:0 2px 4px #000}
+#joy{position:absolute;bottom:25px;left:25px;width:125px;height:125px;border-radius:50%;background:#ffffff30;border:2px solid #ffffff80;pointer-events:auto;touch-action:none}
+#stick{position:absolute;width:48px;height:48px;left:36px;top:36px;border-radius:50%;background:#ffffffaa}
+.controls{position:absolute;right:20px;bottom:25px;display:grid;grid-template-columns:65px 65px;gap:12px;pointer-events:auto}
+button{border:2px solid #ffffffaa;background:#152b45bb;color:white;border-radius:50%;width:65px;height:65px;font-size:12px;font-weight:bold;touch-action:none}
+button:active{background:#008cff}
+#camera{position:absolute;right:18px;top:18px;width:55px;height:55px}
+#start{position:fixed;inset:0;background:linear-gradient(#07172ddd,#07101eee);display:flex;align-items:center;justify-content:center;flex-direction:column;color:white;text-align:center;z-index:5}
+#start h1{font-size:38px;margin:10px}
+#start p{color:#c4d5e8}
+#play{border-radius:12px;width:auto;padding:0 35px;height:55px;background:#087dff;font-size:17px}
+</style>
+</head>
+<body>
+<div id="start">
+ <div style="font-size:55px">🐦</div>
+ <h1>BIRD LIFE: CITY</h1>
+ <p>Твоя жизнь в большом городе начинается!</p>
+ <button id="play">ИГРАТЬ</button>
+</div>
+
+<div id="ui">
+ <div id="logo">🐦 BIRD LIFE: CITY</div>
+ <div id="info">Исследуй город • Летай • Живи</div>
+ <button id="camera">КАМЕРА</button>
+ <div id="joy"><div id="stick"></div></div>
+ <div class="controls">
+  <button id="fly">ЛЕТЕТЬ</button>
+  <button id="up">ВЫШЕ</button>
+  <button id="eat">КЛЕВАТЬ</button>
+  <button id="down">НИЖЕ</button>
+ </div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87b9df);
+scene.fog=new THREE.Fog(0x87b9df,45,190);
+
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xc9e5ff,0x59604b,2));
+const sun=new THREE.DirectionalLight(0xffe6c1,3);
+sun.position.set(-35,60,30);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-90;
+sun.shadow.camera.right=90;
+sun.shadow.camera.top=90;
+sun.shadow.camera.bottom=-90;
+scene.add(sun);
+
+const mat=(color,rough=.85)=>new THREE.MeshStandardMaterial({color,roughness:rough});
+const groundMat=mat(0x566451);
+const roadMat=mat(0x292d35);
+const concrete=mat(0x777b80);
+const grass=mat(0x34713c);
+const white=mat(0xffffff);
+const black=mat(0x171b25);
+
+function cube(x,y,z,sx,sy,sz,material,parent=scene){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);
+ m.position.set(x,y,z);
+ m.castShadow=true;m.receiveShadow=true;
+ parent.add(m);return m;
+}
+
+cube(0,-.35,0,220,.5,220,groundMat);
+cube(0,-.08,0,14,.12,210,roadMat);
+cube(0,-.07,0,210,.12,14,roadMat);
+
+for(let i=-100;i<=100;i+=10){
+ cube(i,.01,0,.13,.025,210,mat(0xe4e1b5));
+ cube(0,.01,i,210,.025,.13,mat(0xe4e1b5));
+}
+for(let i=-100;i<100;i+=5){
+ cube(i,.02,0,.12,.04,2,white);
+ cube(0,.02,i,2,.04,.12,white);
+}
+
+const buildingColors=[0x9a9da4,0xc0ad98,0x747f8d,0xc5c5bd,0x777b86,0xb7a58f];
+for(let x=-90;x<=90;x+=15){
+ for(let z=-90;z<=90;z+=15){
+  if(Math.abs(x)<13||Math.abs(z)<13)continue;
+  const h=8+Math.random()*25;
+  const w=7+Math.random()*4;
+  const d=7+Math.random()*4;
+  const color=buildingColors[Math.floor(Math.random()*buildingColors.length)];
+  cube(x,h/2,z,w,h,d,mat(color));
+  cube(x,h+.15,z,w+.2,.3,d+.2,mat(0x424957));
+  for(let y=2;y<h-1;y+=3){
+   for(let side of [-1,1]){
+    const windows=mat(0x8bc4dc,.35);
+    cube(x+side*(w/2+.015),y,z,w*.65,.9,.08,windows);
+    cube(x,y,z+side*(d/2+.015),.08,.9,d*.65,windows);
+   }
+  }
+ }
+}
+
+// Trees
+const trunk=mat(0x60432b),leaves=mat(0x28633a);
+for(let x=-95;x<=95;x+=10){
+ for(let z=-95;z<=95;z+=10){
+  if(Math.abs(x)<12||Math.abs(z)<12)continue;
+  if(Math.random()>.48)continue;
+  cube(x,1.4,z,.45,2.8,.45,trunk);
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(2.2,9,7),leaves);
+  crown.position.set(x,3.8,z);crown.castShadow=true;scene.add(crown);
+ }
+}
+
+// Pigeon
+const pigeon=new THREE.Group();
+scene.add(pigeon);
+const bodyMat=mat(0x555d68,.48);
+const wingMat=mat(0x414b59,.55);
+const neckMat=mat(0x148b83,.4);
+const beakMat=mat(0xd59b48);
+const eyeMat=new THREE.MeshStandardMaterial({color:0x050505,roughness:.15});
+
+function sphere(parent,x,y,z,sx,sy,sz,material){
+ const m=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),material);
+ m.position.set(x,y,z);m.scale.set(sx,sy,sz);
+ m.castShadow=true;parent.add(m);return m;
+}
+sphere(pigeon,0,.85,0,.48,.65,.85,bodyMat);
+sphere(pigeon,0,1.48,-.38,.36,.4,.38,neckMat);
+sphere(pigeon,0,1.85,-.48,.34,.34,.34,bodyMat);
+sphere(pigeon,0,1.89,-.77,.25,.23,.22,neckMat);
+sphere(pigeon,0,1.79,-.72,.23,.12,.18,bodyMat);
+sphere(pigeon,0,1.79,-.94,.13,.055,.16,beakMat);
+for(const s of [-1,1]){
+ sphere(pigeon,s*.23,1.93,-.62,.055,.06,.05,eyeMat);
+ const wing=sphere(pigeon,s*.43,.9,.02,.2,.17,.65,wingMat);
+ wing.rotation.z=s*.15;
+ for(let j=0;j<3;j++){
+  const feather=sphere(pigeon,s*(.42+j*.07),.7,-.3-j*.17,.09,.09,.42,wingMat);
+  feather.rotation.x=-.3;
+ }
+ sphere(pigeon,s*.22,.25,.02,.07,.28,.07,beakMat);
+}
+for(let i=-2;i<=2;i++){
+ const tail=sphere(pigeon,i*.09,.95,.8,.075,.09,.55,wingMat);
+ tail.rotation.x=-.3;
+}
+
+pigeon.position.set(0,0,0);
+
+let flying=false,firstPerson=false,joyX=0,joyY=0;
+let vertical=0;
+let yaw=0;
+let speed=0;
+let actionText='Исследуй город';
+
+function makeCar(x,z,color,rotation){
+ const car=new THREE.Group();scene.add(car);
+ cube(0,.65,0,2.2,.8,4,mat(color),car);
+ cube(0,1.2,-.1,1.7,.65,2.1,mat(0x9bc7d7,.25),car);
+ for(const s of [-1,1])for(const a of [-1,1]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.2,16),black);
+  wheel.rotation.z=Math.PI/2;
+  wheel.position.set(s*1.1,.4,a*1.35);
+  car.add(wheel);
+ }
+ car.position.set(x,0,z);car.rotation.y=rotation;
+ return car;
+}
+const cars=[];
+for(let i=0;i<9;i++){
+ const car=makeCar(-6,-90+i*22,[0x2255aa,0xb8b8b8,0xc22c27,0xd4a32b][i%4],0);
+ cars.push({obj:car,dir:1});
+}
+
+const bread=sphere(scene,4,.2,4,.35,.15,.25,mat(0xd69b4c));
+bread.position.set(4,.18,4);
+
+const clock=new THREE.Clock();
+const keys={};
+
+window.addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+const joy=document.getElementById('joy');
+const stick=document.getElementById('stick');
+let joyId=null;
+joy.addEventListener('pointerdown',e=>{
+ joyId=e.pointerId;joy.setPointerCapture(joyId);moveJoy(e);
+});
+joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e)});
+function moveJoy(e){
+ const r=joy.getBoundingClientRect();
+ let dx=e.clientX-(r.left+r.width/2);
+ let dy=e.clientY-(r.top+r.height/2);
+ const len=Math.hypot(dx,dy),max=43;
+ if(len>max){dx=dx/len*max;dy=dy/len*max}
+ joyX=dx/max;joyY=dy/max;
+ stick.style.left=(36+dx)+'px';
+ stick.style.top=(36+dy)+'px';
+}
+function resetJoy(){
+ joyId=null;joyX=0;joyY=0;
+ stick.style.left='36px';stick.style.top='36px';
+}
+joy.addEventListener('pointerup',resetJoy);
+joy.addEventListener('pointercancel',resetJoy);
+
+document.getElementById('fly').onclick=()=>{flying=!flying;};
+document.getElementById('up').onpointerdown=()=>vertical=1;
+document.getElementById('down').onpointerdown=()=>vertical=-1;
+document.getElementById('up').onpointerup=()=>vertical=0;
+document.getElementById('down').onpointerup=()=>vertical=0;
+document.getElementById('up').onpointerleave=()=>vertical=0;
+document.getElementById('down').onpointerleave=()=>vertical=0;
+document.getElementById('eat').onclick=()=>{
+ if(pigeon.position.distanceTo(bread.position)<3){
+  bread.visible=false;actionText='Ты поклевал хлеб!';
+ }else actionText='Найди хлеб рядом с дорогой';
+ document.getElementById('info').textContent=actionText;
+};
+document.getElementById('camera').onclick=()=>firstPerson=!firstPerson;
+
+document.getElementById('play').onclick=()=>{
+ document.getElementById('start').style.display='none';
+};
+
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ const t=clock.elapsedTime;
+
+ let forward= -joyY;
+ let sideways=joyX;
+ if(keys.w||keys.arrowup)forward=1;
+ if(keys.s||keys.arrowdown)forward=-1;
+ if(keys.a||keys.arrowleft)sideways=-1;
+ if(keys.d||keys.arrowright)sideways=1;
+
+ const moving=Math.abs(forward)+Math.abs(sideways)>.05;
+ const targetSpeed=flying?13:5;
+ speed=THREE.MathUtils.lerp(speed,moving?targetSpeed:0,dt*4);
+
+ if(moving){
+  yaw=Math.atan2(sideways,forward);
+  pigeon.rotation.y=yaw;
+  pigeon.translateZ(-forward*speed*dt);
+  pigeon.translateX(sideways*speed*dt*.7);
+ }
+ if(flying){
+  pigeon.position.y=Math.max(1.5,Math.min(24,pigeon.position.y+vertical*dt*9));
+  if(vertical===0)pigeon.position.y=Math.max(1.5,pigeon.position.y+Math.sin(t*2)*dt*1.5);
+ }else{
+  pigeon.position.y=0;
+ }
+ pigeon.position.x=THREE.MathUtils.clamp(pigeon.position.x,-105,105);
+ pigeon.position.z=THREE.MathUtils.clamp(pigeon.position.z,-105,105);
+
+ pigeon.rotation.z=moving?Math.sin(t*10)*.035:0;
+ const wings=pigeon.children;
+ if(flying){
+  wings[4].rotation.z=Math.sin(t*15)*.6;
+  wings[5].rotation.z=-Math.sin(t*15)*.6;
+ }
+
+ for(const c of cars){
+  c.obj.position.z+=dt*8*c.dir;
+  if(c.obj.position.z>110)c.obj.position.z=-110;
+ }
+
+ const desired=new THREE.Vector3();
+ if(firstPerson){
+  desired.copy(pigeon.position).add(new THREE.Vector3(0,1.7,0));
+  camera.position.lerp(desired,.2);
+  const look=new THREE.Vector3(0,1.5,-10).applyQuaternion(pigeon.quaternion);
+  camera.lookAt(pigeon.position.clone().add(look));
+ }else{
+  const offset=new THREE.Vector3(0,flying?5:3.5, flying?9:7);
+  offset.applyQuaternion(pigeon.quaternion);
+  desired.copy(pigeon.position).add(offset);
+  camera.position.lerp(desired,.09);
+  camera.lookAt(pigeon.position.clone().add(new THREE.Vector3(0,1,0)));
+ }
+ renderer.render(scene,camera);
+}
+camera.position.set(0,5,9);
+animate();
+
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
